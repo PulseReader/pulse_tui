@@ -1,0 +1,24 @@
+[package]
+name = "pulse_tui"
+version = "0.1.0"
+edition = "2024"
+description = "PulseReader in a terminal: open, follow and search logs on this computer or over SSH"
+publish = false
+
+[[bin]]
+name = "pulse-tui"
+path = "src/main.rs"
+
+[dependencies]
+pulse_core = { git = "ssh://git@github.com/PulseReader/pulse_core.git", branch = "main" }
+pulse_engine = { git = "ssh://git@github.com/PulseReader/pulse_engine.git", branch = "main" }
+pulse_parsers = { git = "ssh://git@github.com/PulseReader/pulse_parser.git", branch = "main" }
+pulse_settings = { git = "ssh://git@github.com/PulseReader/pulse_settings.git", branch = "main" }
+pulse_sources = { git = "ssh://git@github.com/PulseReader/pulse_sources.git", branch = "main" }
+pulse_ssh = { git = "ssh://git@github.com/PulseReader/pulse_ssh.git", branch = "main" }
+async-channel = "2"
+libc = "0.2"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+regex = "1"
+toml_edit = "0.25"
+unicode-width = "0.2"
