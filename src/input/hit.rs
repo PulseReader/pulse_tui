@@ -1,7 +1,7 @@
 use pulse_core::FileId;
 use ratatui::layout::{Position, Rect};
 
-use crate::action::Action;
+use crate::app::action::Action;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {

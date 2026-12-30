@@ -1,7 +1,7 @@
 use pulse_core::{Clock, DAY, HOUR, MINUTE, Millis, SECOND, Selection};
 use regex::Regex;
 
-use crate::tab::everything;
+use crate::app::tab::everything;
 
 const HELP: &str =
     "Try 15m, 2h, 10:00 to 11:00, since 10:00, until 2026-12-25 11:00, a date, or all.";

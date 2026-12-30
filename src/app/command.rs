@@ -1,11 +1,11 @@
 use pulse_core::Clock;
 
 use crate::{
-    action::{self, Action},
+    app::action::{self, Action},
+    app::open,
     app::{App, Modal, Prompt, Screen},
     input::Input,
-    open,
-    rows::Column,
+    ui::rows::Column,
 };
 
 const COMMANDS: [&str; 38] = [

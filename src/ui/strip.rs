@@ -7,9 +7,9 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    hit::{Hits, Spot},
-    rows::cut,
-    theme::{dim, held, hovered, pressed, switched_on},
+    input::hit::{Hits, Spot},
+    ui::rows::cut,
+    ui::theme::{dim, held, hovered, pressed, switched_on},
 };
 
 pub struct Strip<'a> {

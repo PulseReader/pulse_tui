@@ -5,7 +5,7 @@ use pulse_core::{
 };
 use pulse_settings::{Database, HiddenColumns};
 
-use crate::rows::{Column, Columns};
+use crate::ui::rows::{Column, Columns};
 
 const FILE: &str = "pulsereader.db";
 

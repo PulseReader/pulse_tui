@@ -1,3 +1,14 @@
+pub mod editor;
+pub mod home;
+pub mod list;
+pub mod popups;
+pub mod rows;
+pub mod side;
+pub mod strip;
+pub mod text;
+pub mod theme;
+pub mod timeline;
+
 use pulse_core::{MatchCount, Millis, OTHER_LEVEL, Status};
 use ratatui::{
     Frame,
@@ -9,22 +20,19 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    action::Action,
+    app::action::Action,
+    app::tab::{MARGINS, Tab},
+    app::time,
     app::{App, Focus, Modal, Prompt, Screen, label, level_rows},
-    hit::{Button, Spot},
-    home,
-    keymap::{self, COMMANDS, Command},
-    keys::on_home,
-    list,
-    popups::{self, field, prompt_line},
-    ring::{self, Zone},
-    rows::{fit_short, folded},
-    side,
-    strip::Strip,
-    tab::{MARGINS, Tab},
-    text::{clean, compact, counted, grouped},
-    theme::{accent, bad, bold, dim, held, level_color, switched_on},
-    time, timeline,
+    input::hit::{Button, Spot},
+    input::keymap::{self, COMMANDS, Command},
+    input::keys::on_home,
+    input::ring::{self, Zone},
+    ui::popups::{field, prompt_line},
+    ui::rows::{fit_short, folded},
+    ui::strip::Strip,
+    ui::text::{clean, compact, counted, grouped},
+    ui::theme::{accent, bad, bold, dim, held, level_color, switched_on},
 };
 
 pub fn draw(frame: &mut Frame, app: &mut App) {

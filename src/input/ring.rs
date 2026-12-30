@@ -5,12 +5,12 @@ use ratatui::{
 };
 
 use crate::{
-    action::Action,
+    app::action::Action,
+    app::open,
     app::{App, Focus, Modal, Screen},
-    hit::{Button, Hits, Spot},
-    keymap::{Command, Step},
-    keys::on_home,
-    open,
+    input::hit::{Button, Hits, Spot},
+    input::keymap::{Command, Step},
+    input::keys::on_home,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,10 +383,10 @@ impl App {
             match &mut self.modal {
                 Some(Modal::Menu { at, items, .. }) => return cycled(at, items.len()),
                 Some(Modal::Palette { input, at }) => {
-                    let count = crate::action::matching(input.text()).len();
+                    let count = crate::app::action::matching(input.text()).len();
                     return cycled(at, count);
                 }
-                Some(Modal::Time { at, .. }) => return cycled(at, crate::act::PRESETS.len()),
+                Some(Modal::Time { at, .. }) => return cycled(at, crate::app::act::PRESETS.len()),
                 Some(Modal::Browse(browser)) if forward && browser.is_path() => {
                     if let Some(done) = open::complete(browser.input.text()) {
                         browser.input.set(done);

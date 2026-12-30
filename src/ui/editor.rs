@@ -10,15 +10,15 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    action::Action,
+    app::action::Action,
     app::{App, Modal},
-    hit::{Button, Spot},
-    keymap::{self, Binding, COMMANDS, Chord, Command, Keymap, LONGEST, Step},
-    keys::{in_a_list, list_delta, step_in},
-    popups::{centered, item_line, popup, row_at},
-    rows::{fit_short, tail},
-    strip::Strip,
-    theme::{accent, bad, bold, dim},
+    input::hit::{Button, Spot},
+    input::keymap::{self, Binding, COMMANDS, Chord, Command, Keymap, LONGEST, Step},
+    input::keys::{in_a_list, list_delta, step_in},
+    ui::popups::{centered, item_line, popup, row_at},
+    ui::rows::{fit_short, tail},
+    ui::strip::Strip,
+    ui::theme::{accent, bad, bold, dim},
 };
 
 pub struct Capture {

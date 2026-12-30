@@ -2,15 +2,15 @@ use pulse_core::{Answer, Question};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use crate::{
-    action::{self, Action},
+    app::action::{self, Action},
+    app::command,
+    app::open,
     app::{App, Focus, Modal, Prompt, Screen, file_rows, level_rows},
-    command,
-    hit::Spot,
     input::Input,
-    keymap::{Chord, Command, Step},
-    open,
-    ring::{Stop, Zone},
-    rows::{Column, Columns},
+    input::hit::Spot,
+    input::keymap::{Chord, Command, Step},
+    input::ring::{Stop, Zone},
+    ui::rows::{Column, Columns},
 };
 
 const SIDEWAYS: usize = 8;
@@ -271,7 +271,7 @@ impl App {
         let Some(Modal::Time { at, input }) = &mut self.modal else {
             return;
         };
-        let count = crate::act::PRESETS.len();
+        let count = crate::app::act::PRESETS.len();
         let typing = !input.text().trim().is_empty();
         match key.code {
             KeyCode::Down => *at = (*at + 1) % count,
@@ -313,7 +313,7 @@ impl App {
             KeyCode::Right if empty => {
                 let folder = browser
                     .current()
-                    .is_some_and(|entry| matches!(entry.kind, crate::browse::Kind::Folder));
+                    .is_some_and(|entry| matches!(entry.kind, crate::app::browse::Kind::Folder));
                 if folder {
                     self.browse_activate();
                 }

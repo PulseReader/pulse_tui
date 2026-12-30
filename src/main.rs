@@ -1,33 +1,10 @@
-mod act;
-mod action;
 mod app;
 mod args;
-mod browse;
-mod clipboard;
-mod command;
-mod editor;
 #[cfg(test)]
 mod flows;
-mod hit;
-mod home;
 mod input;
-mod keymap;
-mod keys;
-mod list;
-mod mouse;
-mod open;
 mod paths;
-mod popups;
-mod ring;
-mod rows;
-mod side;
 mod store;
-mod strip;
-mod tab;
-mod text;
-mod theme;
-mod time;
-mod timeline;
 mod ui;
 
 use std::{
@@ -73,11 +50,11 @@ use ratatui::{
 };
 
 use crate::{
+    app::open::{SignInChoice, Targets},
+    app::tab::Link,
     app::{App, Event, Request},
     args::{Options, Wanted},
-    open::{SignInChoice, Targets},
     store::Store,
-    tab::Link,
 };
 
 const KEYCHAIN: &str = "PulseReader TUI";
@@ -160,12 +137,12 @@ fn run() -> Result<(), String> {
                 );
             }
             for project in projects {
-                print(&text::clean(&project.name));
+                print(&ui::text::clean(&project.name));
                 for source in project.sources {
                     let server = source.server.map_or_else(String::new, |name| name + ":");
                     let folder = source.folder.trim_end_matches('/');
                     let line = format!("  {server}{folder}/{}", source.name);
-                    print(&text::clean(&line));
+                    print(&ui::text::clean(&line));
                 }
             }
         }

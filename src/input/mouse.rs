@@ -5,11 +5,11 @@ use ratatui::{
 };
 
 use crate::{
-    action::{self, Action},
+    app::action::{self, Action},
+    app::browse::Kind,
     app::{App, Drag, Focus, Modal, Prompt, Screen, level_rows},
-    browse::Kind,
-    hit::{Button, Spot},
-    keys::step_in,
+    input::hit::{Button, Spot},
+    input::keys::step_in,
 };
 
 const WHEEL: isize = 3;

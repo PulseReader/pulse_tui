@@ -1,3 +1,12 @@
+pub mod act;
+pub mod action;
+pub mod browse;
+pub mod clipboard;
+pub mod command;
+pub mod open;
+pub mod tab;
+pub mod time;
+
 use std::{
     collections::{HashSet, VecDeque},
     path::PathBuf,
@@ -14,19 +23,18 @@ use pulse_engine::{Command, Goto, Update};
 use ratatui::crossterm::event::Event as Terminal;
 
 use crate::{
-    action::Action,
-    browse::Browser,
-    clipboard,
-    editor::Editor,
-    hit::{Hits, Spot},
+    app::action::Action,
+    app::browse::Browser,
+    app::open::{Found, MOST_TOGETHER, Targets, Want},
+    app::tab::{Around, Link, MARGINS, Search, Tab},
     input::Input,
-    keymap::{self, Binding, Chord, Keymap},
-    open::{self, Found, MOST_TOGETHER, Targets, Want},
-    ring::Stop,
-    rows::{Column, Columns},
+    input::hit::{Hits, Spot},
+    input::keymap::{self, Binding, Chord, Keymap},
+    input::ring::Stop,
     store::{Saved, SavedSource, Store},
-    tab::{Around, Link, MARGINS, Search, Tab},
-    text, time,
+    ui::editor::Editor,
+    ui::rows::{Column, Columns},
+    ui::text,
 };
 
 const NOTICE: Duration = Duration::from_secs(8);

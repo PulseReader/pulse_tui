@@ -9,15 +9,15 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    action::Action,
+    app::action::Action,
     app::{App, Focus, file_rows, level_rows},
-    hit::Spot,
-    list::file_names,
-    ring::Zone,
-    rows::{fit, wrapped},
-    strip::Strip,
-    text::{clean, counted, grouped},
-    theme::{accent, bold, border, dim, hovered, level_color, pressed, selected},
+    input::hit::Spot,
+    input::ring::Zone,
+    ui::list::file_names,
+    ui::rows::{fit, wrapped},
+    ui::strip::Strip,
+    ui::text::{clean, counted, grouped},
+    ui::theme::{accent, bold, border, dim, hovered, level_color, pressed, selected},
 };
 
 pub fn width(app: &App, area: u16) -> u16 {
@@ -407,7 +407,11 @@ pub fn buttons(frame: &mut Frame, app: &mut App, area: Rect, close: bool, held: 
     strip.button("Around", around, Spot::Act(Action::Around));
     if close {
         strip.gap(1);
-        strip.button("Close", false, Spot::Button(crate::hit::Button::Close));
+        strip.button(
+            "Close",
+            false,
+            Spot::Button(crate::input::hit::Button::Close),
+        );
     }
     strip.render(frame);
 }

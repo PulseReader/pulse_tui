@@ -7,7 +7,7 @@ use std::{
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use toml_edit::{Array, Document, DocumentMut, Item, TomlError, Value, value};
 
-use crate::action::Action;
+use crate::app::action::Action;
 
 pub const LONGEST: usize = 4;
 
@@ -918,7 +918,7 @@ mod tests {
 
     #[test]
     fn the_example_in_the_readme_reads_cleanly() {
-        let readme = include_str!("../README.md");
+        let readme = include_str!("../../README.md");
         let (_, after) = readme.split_once("```toml\n").unwrap();
         let (example, _) = after.split_once("```").unwrap();
         let (map, problems) = Keymap::read(example);

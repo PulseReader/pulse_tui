@@ -17,13 +17,13 @@ use ratatui::{
 
 use crate::{
     Unsaved,
-    action::Action,
+    app::action::Action,
+    app::open::{SignInChoice, Targets},
+    app::tab::{Link, Tab},
     app::{App, Focus, Modal, Screen},
-    hit::{Button, Spot},
-    open::{SignInChoice, Targets},
-    ring::{Stop, Zone},
+    input::hit::{Button, Spot},
+    input::ring::{Stop, Zone},
     store::Store,
-    tab::{Link, Tab},
     ui,
 };
 
@@ -462,7 +462,7 @@ fn commands_help_and_the_folder_browser_open() {
     assert!(rig.app.modal.is_none());
     rig.click_on("[?]");
     assert!(rig.shows("Keys and mouse"));
-    rig.click_spot(Spot::Button(crate::hit::Button::Close));
+    rig.click_spot(Spot::Button(crate::input::hit::Button::Close));
     assert!(rig.app.modal.is_none());
     rig.click_on("[Open]");
     assert!(matches!(rig.app.modal, Some(Modal::Browse(_))));
@@ -563,7 +563,7 @@ fn a_saved_project_opens_and_is_forgotten_from_the_start_screen() {
     assert!(rig.app.screen == Screen::Home);
     rig.click_spot(Spot::DeleteSaved(0));
     assert!(matches!(rig.app.modal, Some(Modal::Forget { .. })));
-    rig.click_spot(Spot::Button(crate::hit::Button::Accept));
+    rig.click_spot(Spot::Button(crate::input::hit::Button::Accept));
     assert!(rig.app.home.saved.is_empty());
 }
 

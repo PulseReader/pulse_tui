@@ -11,17 +11,17 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    action::Action,
+    app::action::Action,
     app::{App, Modal},
-    hit::{Button, Spot},
-    keymap::{self, Command, command_for},
-    popups::{field, prompt_line},
-    ring::{self, Zone},
-    rows::{fit, fit_short},
+    input::hit::{Button, Spot},
+    input::keymap::{self, Command, command_for},
+    input::ring::{self, Zone},
     store::Saved,
-    strip::Strip,
-    text::clean,
-    theme::{bold, dim, hovered, selected},
+    ui::popups::{field, prompt_line},
+    ui::rows::{fit, fit_short},
+    ui::strip::Strip,
+    ui::text::clean,
+    ui::theme::{bold, dim, hovered, selected},
     ui::{footer, header},
 };
 

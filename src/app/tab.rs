@@ -10,7 +10,7 @@ use pulse_core::{
 use pulse_engine::{Command, Goto};
 use regex::{Regex, RegexBuilder};
 
-use crate::open::Found;
+use crate::app::open::Found;
 
 pub const EDGE: usize = 200;
 

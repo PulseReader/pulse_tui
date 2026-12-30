@@ -9,20 +9,20 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    act::PRESETS,
-    action::{self, Action},
+    app::act::PRESETS,
+    app::action::{self, Action},
+    app::browse::{Browser, Kind},
     app::{App, Modal, Prompt, file_rows, level_rows},
-    browse::{Browser, Kind},
-    editor,
-    hit::{Button, Spot},
     input::Input,
-    keymap::{self, Binding, Command, Keymap},
-    list::{file_names, marked},
-    rows::{Column, cut, fit, fit_short, tail, wrapped},
-    side,
-    strip::Strip,
-    text::{clean, counted, grouped},
-    theme::{accent, bold, dim, hovered, selected},
+    input::hit::{Button, Spot},
+    input::keymap::{self, Binding, Command, Keymap},
+    ui::editor,
+    ui::list::{file_names, marked},
+    ui::rows::{Column, cut, fit, fit_short, tail, wrapped},
+    ui::side,
+    ui::strip::Strip,
+    ui::text::{clean, counted, grouped},
+    ui::theme::{accent, bold, dim, hovered, selected},
 };
 
 pub fn centered(area: Rect, width: u16, height: u16) -> Rect {

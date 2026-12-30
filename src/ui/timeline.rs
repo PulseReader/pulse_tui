@@ -9,10 +9,10 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{App, Drag, Scale},
-    hit::Spot,
-    ring::Zone,
-    text::{compact, counted},
-    theme::{accent, bad, dim, held},
+    input::hit::Spot,
+    input::ring::Zone,
+    ui::text::{compact, counted},
+    ui::theme::{accent, bad, dim, held},
 };
 
 const BARS: [&str; 9] = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];

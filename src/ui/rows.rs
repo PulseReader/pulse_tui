@@ -9,9 +9,9 @@ use regex::Regex;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::{
-    text::{clean, counted},
-    theme::{dim, level_style, matched},
-    time,
+    app::time,
+    ui::text::{clean, counted},
+    ui::theme::{dim, level_style, matched},
 };
 
 const TALLEST: usize = 20;

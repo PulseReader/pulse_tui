@@ -14,13 +14,13 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    action::Action,
+    app::action::Action,
+    app::tab::Tab,
     app::{App, Focus, file_rows, label},
-    hit::Spot,
-    rows::{Column, Look, wrapped},
-    tab::Tab,
-    text::clean,
-    theme::{accent, bold, border, dim, hovered, matched, resting, selected},
+    input::hit::Spot,
+    ui::rows::{Column, Look, wrapped},
+    ui::text::clean,
+    ui::theme::{accent, bold, border, dim, hovered, matched, resting, selected},
 };
 
 pub fn file_names(app: &App, tab: &Tab) -> HashMap<FileId, String> {

@@ -8,21 +8,21 @@ use std::{
 use pulse_core::{DAY, FileId, LevelSet, Millis, OTHER_LEVEL, Row, Selection, toggle_term};
 
 use crate::{
-    action::Action,
+    app::action::Action,
+    app::browse::{Browser, Kind},
+    app::clipboard,
+    app::open::Want,
+    app::tab::Search,
     app::{
         App, Focus, Item, MenuItem, Modal, Prompt, Request, Screen, end_around, file_rows,
         level_rows,
     },
-    browse::{Browser, Kind},
-    clipboard,
-    hit::Spot,
     input::Input,
-    keymap,
-    open::Want,
+    input::hit::Spot,
+    input::keymap,
     paths,
-    rows::{Column, Columns, fit_short},
-    tab::Search,
-    text,
+    ui::rows::{Column, Columns, fit_short},
+    ui::text,
 };
 
 pub const PRESETS: [(&str, &str); 7] = [

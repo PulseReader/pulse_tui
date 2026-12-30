@@ -7,8 +7,8 @@ use std::{
 use pulse_core::{FileSet, Place, group_files};
 
 use crate::{
+    app::open::{self, Found},
     input::Input,
-    open::{self, Found},
     paths,
 };
 
