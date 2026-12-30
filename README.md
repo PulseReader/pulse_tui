@@ -1,6 +1,14 @@
-# pulse_tui
+<p align="center">
+  <img src="docs/logo.svg" alt="PulseReader logo" width="96">
+</p>
 
-PulseReader in a terminal. It opens log files and folders on your computer or on a server over SSH, follows new lines, and lets you search, filter and copy them.
+<h1 align="center">pulse_tui</h1>
+
+<p align="center">PulseReader in a terminal. It opens log files and folders on your computer or on a server over SSH, follows new lines, and lets you search, filter and copy them.</p>
+
+<p align="center">
+  <img src="docs/tui.png" alt="pulse-tui showing a search for timeout across five files, with a timeline, levels, files and the chosen line's details" width="100%">
+</p>
 
 It installs on its own as one program, `pulse-tui`. You don't need the PulseReader app or Rust, and it doesn't share the app's projects or saved passwords.
 
