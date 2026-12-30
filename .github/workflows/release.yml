@@ -76,11 +76,16 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "pulse-tui ${GITHUB_REF_NAME#v}"
+          title="pulse-tui ${GITHUB_REF_NAME#v}"
+          branch="pulse-tui-${GITHUB_REF_NAME#v}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git checkout -qb "$branch"
+          git commit -qm "$title"
+          git push -q origin "$branch"
+          export GH_TOKEN="$TAP_TOKEN"
+          gh pr create --repo PulseReader/homebrew-tap --base main --head "$branch" --title "$title" --body "Released as $GITHUB_REF_NAME."
           attempts=0
-          until git push -q; do
+          until gh pr merge "$branch" --repo PulseReader/homebrew-tap --merge --delete-branch; do
             attempts=$((attempts + 1))
             [ "$attempts" -lt 5 ] || exit 1
             sleep 5
-            git pull -q --rebase
           done
