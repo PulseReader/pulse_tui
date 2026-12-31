@@ -4,7 +4,7 @@
 
 <h1 align="center">pulse_tui</h1>
 
-<p align="center">PulseReader in a terminal. It opens log files and folders on your computer or on a server over SSH, follows new lines, and lets you search, filter and copy them.</p>
+<p align="center">PulseReader in a terminal. It opens log files and folders on your computer, on a server over SSH or in cloud storage, follows new lines, and lets you search, filter and copy them.</p>
 
 <p align="center">
   <img src="docs/tui.png" alt="pulse-tui showing a search for timeout across five files, with a timeline, levels, files and the chosen line's details" width="100%">
@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/PulseReader/pulse_tui/main/install.
 This puts `pulse-tui` in `~/.local/bin`. To put it somewhere else, or to get a particular version:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PulseReader/pulse_tui/main/install.sh | PULSE_TUI_INSTALL=/usr/local/bin PULSE_TUI_VERSION=0.1.0 sh
+curl -fsSL https://raw.githubusercontent.com/PulseReader/pulse_tui/main/install.sh | PULSE_TUI_INSTALL=/usr/local/bin PULSE_TUI_VERSION=0.2.0 sh
 ```
 
 The macOS build runs on Apple silicon and Intel. The Linux builds are for x86_64 and arm64 and need glibc 2.17 or newer, which covers most distributions. You can also download the archive from the releases page and unpack it yourself. On a Mac, prefer the install command: macOS may block a copy downloaded in a browser, because the build isn’t notarized.
@@ -44,6 +44,7 @@ If you used the install command, run it again to update, and delete the program 
 pulse-tui /var/log/myapp            # a folder
 pulse-tui api.log worker.log        # files
 pulse-tui deploy@web1:/var/log/api  # a folder or file on a server
+pulse-tui s3://acme-logs/api        # a folder or file in cloud storage
 pulse-tui --save api ~/logs/api     # open and save as a project
 pulse-tui -p api                    # open a saved project
 pulse-tui                           # start on your saved projects
@@ -256,6 +257,36 @@ pulse-tui -i ~/.ssh/deploy_key deploy@web1:2222/var/log/api
 The first time you connect to a server, it shows the server's key fingerprint and asks before trusting it. It remembers trusted servers in `~/.ssh/known_hosts`, the same file `ssh` uses.
 
 Passwords and key passphrases are saved in the system keychain under "PulseReader TUI" once they work. On macOS that's Keychain. On Linux it needs a Secret Service keyring such as GNOME Keyring or KWallet; without one, you're asked each time.
+
+## Cloud storage
+
+Logs in S3 and stores that work like it, Google Cloud Storage and Azure Blob Storage are opened by address:
+
+| Address | Opens |
+| --- | --- |
+| `s3://bucket/folder` | The logs in that folder |
+| `s3://bucket/folder/app.log` | One log, with its rotated files |
+| `'s3://bucket/folder/*'` | Every file under the folder, sub-folders included, and new files as they arrive |
+| `gs://bucket/folder` | A folder in Google Cloud Storage |
+| `az://account/container/folder` | A folder in Azure Blob Storage |
+
+It signs in the way your computer already does: the AWS environment variables, `~/.aws` files and SSO for S3, application default credentials (`gcloud auth application-default login`) for Google, and `az login` or the Azure environment variables for Azure. To sign in another way, add one of these to the address, and quote the whole address:
+
+| Option | Signs in with |
+| --- | --- |
+| `?profile=NAME` | A named AWS profile |
+| `?key=ID` | An S3 access key; you're asked for the secret |
+| `?key` | An Azure account key or SAS token, which you're asked for |
+| `?key-file=FILE` | A Google service account key file |
+| `?public` | No sign-in, for public buckets |
+
+`?endpoint=URL` points at another store such as MinIO or Cloudflare R2 (`https://<account id>.r2.cloudflarestorage.com`), and `?region=NAME` sets the region. Join several with `&`:
+
+```sh
+pulse-tui 's3://acme-logs/api?profile=ops&region=eu-west-1'
+```
+
+Typed secrets are saved in the system keychain under "PulseReader TUI" once they work. A saved project keeps the address and the way to sign in, never the secret. Files are only read; compressed ones are unpacked into the temporary folder described below.
 
 ## Where it keeps things
 

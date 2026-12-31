@@ -5,12 +5,23 @@ use crate::paths;
 pub const HELP: &str = "PulseReader for the terminal.
 
 Usage:
-  pulse-tui [options] [PATH | [user@]host:/path]...
+  pulse-tui [options] [PATH | [user@]host:/path | s3://bucket/folder]...
   pulse-tui -p NAME
 
-Open log files and folders on this computer, or on a server over SSH.
-For a server on another port, write user@host:port/path.
+Open log files and folders on this computer, on a server over SSH, or in
+cloud storage. For a server on another port, write user@host:port/path.
 With nothing to open, pulse-tui starts on your saved projects.
+
+Cloud storage:
+  s3://bucket/folder                  S3 and compatible stores
+  gs://bucket/folder                  Google Cloud Storage
+  az://account/container/folder       Azure Blob Storage
+  s3://bucket/folder/*                Every file under the folder, and new ones
+
+It signs in as this computer does (aws, gcloud or az). To sign in another
+way, add one of ?profile=NAME, ?key=ID (asks for the secret and keeps it in
+your keychain), ?key-file=FILE or ?public. ?endpoint=URL and ?region=NAME
+also work. Quote addresses that contain ? or *.
 
 Options:
   -p, --project NAME  Open a saved project

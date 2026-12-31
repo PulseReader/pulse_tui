@@ -7,7 +7,7 @@ use std::{
 use pulse_core::{FileSet, Place, group_files};
 
 use crate::{
-    app::open::{self, Found},
+    app::open::{self, Found, Origin},
     input::Input,
     paths,
 };
@@ -180,7 +180,7 @@ impl Browser {
             })
             .filter_map(|entry| match &entry.kind {
                 Kind::Log { set, .. } => Some(Found {
-                    server: None,
+                    origin: Origin::Computer,
                     folder: self.folder.to_string_lossy().into_owned(),
                     set: (**set).clone(),
                     likely: true,

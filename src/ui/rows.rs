@@ -46,6 +46,14 @@ pub fn fit(text: &str, width: usize) -> String {
     out
 }
 
+pub fn fit_name(name: &str, width: usize) -> String {
+    if name.width() > width && name.contains('/') && width > 0 {
+        fit(&format!("…{}", tail(name, width - 1)), width)
+    } else {
+        fit(name, width)
+    }
+}
+
 pub fn tail(text: &str, width: usize) -> &str {
     let mut used = 0;
     let mut from = text.len();
@@ -281,7 +289,7 @@ impl Look<'_> {
                 .files
                 .get(&line.id.file_id())
                 .map_or("", String::as_str);
-            let name = fit(name, self.file_width);
+            let name = fit_name(name, self.file_width);
             front.push(Span::styled(name, Style::new().fg(Color::Cyan)));
             front.push(Span::raw(" "));
         }

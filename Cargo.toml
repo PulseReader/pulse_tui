@@ -1,8 +1,8 @@
 [package]
 name = "pulse_tui"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-description = "PulseReader in a terminal: open, follow and search logs on this computer or over SSH"
+description = "PulseReader in a terminal: open, follow and search logs on this computer, over SSH or in cloud storage"
 publish = false
 
 [[bin]]
@@ -10,6 +10,7 @@ name = "pulse-tui"
 path = "src/main.rs"
 
 [dependencies]
+pulse_cloud = { git = "ssh://git@github.com/PulseReader/pulse_cloud.git", branch = "main" }
 pulse_core = { git = "ssh://git@github.com/PulseReader/pulse_core.git", branch = "main" }
 pulse_engine = { git = "ssh://git@github.com/PulseReader/pulse_engine.git", branch = "main" }
 pulse_parsers = { git = "ssh://git@github.com/PulseReader/pulse_parser.git", branch = "main" }

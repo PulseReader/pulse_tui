@@ -16,7 +16,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::action::Action,
     app::tab::Tab,
-    app::{App, Focus, file_rows, label},
+    app::{App, Focus, file_rows},
     input::hit::Spot,
     ui::rows::{Column, Look, wrapped},
     ui::text::clean,
@@ -24,22 +24,19 @@ use crate::{
 };
 
 pub fn file_names(app: &App, tab: &Tab) -> HashMap<FileId, String> {
-    let server = |file: FileId| match app.workspace.source(file.source).map(|s| &s.location) {
-        Some(Location::Server(name)) => Some(name.as_str()),
-        _ => None,
-    };
+    let place = |file: FileId| app.workspace.source(file.source).map(|s| &s.location);
     let files = file_rows(tab);
-    let servers: HashSet<Option<&str>> = files.iter().map(|file| server(file.0)).collect();
+    let places: HashSet<Option<&Location>> = files.iter().map(|file| place(file.0)).collect();
     files
         .iter()
         .map(|(file, name, _)| {
             let held = tab
                 .sources
                 .iter()
-                .filter_map(|(found, _)| found.server.as_ref())
-                .find(|held| Some(held.name.as_str()) == server(*file));
+                .find(|(found, _)| Some(&found.origin.location()) == place(*file))
+                .and_then(|(found, _)| found.origin.label());
             let name = match held {
-                Some(held) if servers.len() > 1 => format!("{}:{name}", label(held)),
+                Some(held) if places.len() > 1 => format!("{held}:{name}"),
                 _ => name.to_string(),
             };
             (*file, clean(&name).into_owned())

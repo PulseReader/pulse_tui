@@ -15,9 +15,9 @@ use std::{
 };
 
 use pulse_core::{
-    Answer, Change, Clock, FileId, LevelSet, Line, LineId, Load, Location, MatchCount, Millis,
-    OTHER_LEVEL, Place, Problem, ProjectId, Question, Row, Secret, Server, SessionId, Status,
-    Workspace,
+    Answer, Bucket, Change, Clock, EVERY_FILE, FileId, FileSet, LevelSet, Line, LineId, Load,
+    Location, MatchCount, Millis, OTHER_LEVEL, Place, Problem, ProjectId, Question, Row, Secret,
+    Server, SessionId, Status, Workspace,
 };
 use pulse_engine::{Command, Goto, Update};
 use ratatui::crossterm::event::Event as Terminal;
@@ -25,7 +25,7 @@ use ratatui::crossterm::event::Event as Terminal;
 use crate::{
     app::action::Action,
     app::browse::Browser,
-    app::open::{Found, MOST_TOGETHER, Targets, Want},
+    app::open::{Found, MOST_TOGETHER, Origin, Targets, Want},
     app::tab::{Around, Link, MARGINS, Search, Tab},
     input::Input,
     input::hit::{Hits, Spot},
@@ -264,18 +264,28 @@ impl Request {
             .sources
             .iter()
             .map(|source| {
-                let server = match &source.server {
-                    None => None,
-                    Some(name) => {
+                let unknown = |kind: &str, name: &str| {
+                    format!("{} uses the {kind} {name}, which isn’t known.", saved.name)
+                };
+                let origin = match &source.location {
+                    Location::ThisComputer => Origin::Computer,
+                    Location::Server(name) => {
                         let held = saved.servers.iter().chain(&targets.known);
                         let server = held.into_iter().find(|server| &server.name == name);
-                        Some(targets.signed(server.cloned().ok_or_else(|| {
-                            format!("{} uses the server {name}, which isn’t known.", saved.name)
-                        })?))
+                        let server = server.cloned().ok_or_else(|| unknown("server", name))?;
+                        Origin::Server(targets.signed(server))
                     }
+                    Location::Cloud(name) => Origin::Cloud(
+                        saved
+                            .buckets
+                            .iter()
+                            .find(|bucket| &bucket.name == name)
+                            .cloned()
+                            .ok_or_else(|| unknown("bucket", name))?,
+                    ),
                 };
                 let want = Want::Held {
-                    server,
+                    origin,
                     folder: source.folder.clone(),
                     name: source.name.clone(),
                 };
@@ -301,12 +311,12 @@ enum Then {
 enum Step {
     Next,
     Connecting {
-        server: Server,
+        origin: Origin,
         load: Load,
         then: Then,
     },
     Browsing {
-        server: Server,
+        origin: Origin,
         load: Load,
         folder: String,
         file: Option<String>,
@@ -320,7 +330,7 @@ enum Step {
 struct Opening {
     request: Request,
     sources: Vec<(Found, Load)>,
-    connected: HashSet<String>,
+    connected: HashSet<Location>,
     step: Step,
 }
 
@@ -336,40 +346,59 @@ fn title(sources: &[(Found, Load)]) -> String {
     let Some((first, _)) = sources.first() else {
         return "logs".into();
     };
-    let server = first
-        .server
-        .as_ref()
-        .map(|server| format!("{}:", label(server)))
+    let place = first
+        .origin
+        .label()
+        .map(|label| format!("{label}:"))
         .unwrap_or_default();
+    let last = |folder: &str| {
+        let part = folder.rsplit('/').find(|part| !part.is_empty());
+        part.map_or_else(|| "all files".to_string(), |part| format!("{part}/"))
+    };
+    let named = |found: &Found| {
+        if found.set.name == EVERY_FILE {
+            last(&found.folder)
+        } else {
+            found.set.name.clone()
+        }
+    };
     if sources.len() == 1 {
-        return format!("{server}{}", first.set.name);
+        return format!("{place}{}", named(first));
     }
     let together = sources
         .iter()
-        .all(|(found, _)| found.folder == first.folder && found.server == first.server);
+        .all(|(found, _)| found.folder == first.folder && found.origin == first.origin);
     if together {
-        let folder = first.folder.rsplit('/').find(|part| !part.is_empty());
-        format!("{server}{}/", folder.unwrap_or(""))
+        format!("{place}{}", last(&first.folder))
     } else {
-        format!("{server}{} +{}", first.set.name, sources.len() - 1)
+        format!("{place}{} +{}", named(first), sources.len() - 1)
     }
 }
 
 fn add_sources(link: &Link, project: ProjectId, sources: &[(Found, Load)]) {
-    let mut groups: Vec<(Option<&str>, Load, Vec<&Found>)> = Vec::new();
+    let mut groups: Vec<(Location, Load, Vec<&Found>)> = Vec::new();
     for (found, load) in sources {
-        let server = found.server.as_ref().map(|server| server.name.as_str());
+        let location = found.origin.location();
+        if found.set.name == EVERY_FILE {
+            link.send(Command::AddFolder {
+                project,
+                location,
+                folder: found.folder.clone(),
+                load: *load,
+            });
+            continue;
+        }
         match groups
             .iter_mut()
-            .find(|group| group.0 == server && group.1 == *load)
+            .find(|group| group.0 == location && group.1 == *load)
         {
             Some(group) => group.2.push(found),
-            None => groups.push((server, *load, vec![found])),
+            None => groups.push((location, *load, vec![found])),
         }
     }
-    for (server, load, held) in groups {
-        link.send(match server {
-            None => Command::AddFiles {
+    for (location, load, held) in groups {
+        link.send(match location {
+            Location::ThisComputer => Command::AddFiles {
                 project,
                 paths: held
                     .iter()
@@ -378,9 +407,9 @@ fn add_sources(link: &Link, project: ProjectId, sources: &[(Found, Load)]) {
                     .collect(),
                 load,
             },
-            Some(server) => Command::AddRemote {
+            location => Command::AddRemote {
                 project,
-                server: server.into(),
+                location,
                 sets: held.iter().map(|found| found.set.clone()).collect(),
                 load,
             },
@@ -693,22 +722,34 @@ impl App {
                 } => {
                     self.link.send(Command::Connect(server.clone()));
                     let then = Then::Browse { path, folder_only };
-                    opening.step = Step::Connecting { server, load, then };
+                    let origin = Origin::Server(server);
+                    opening.step = Step::Connecting { origin, load, then };
+                    return;
+                }
+                Want::Cloud {
+                    bucket,
+                    path,
+                    folder_only,
+                } => {
+                    self.link.send(Command::ConnectBucket(bucket.clone()));
+                    let then = Then::Browse { path, folder_only };
+                    let origin = Origin::Cloud(bucket);
+                    opening.step = Step::Connecting { origin, load, then };
                     return;
                 }
                 Want::Held {
-                    server,
+                    origin,
                     folder,
                     name,
-                } => match server {
-                    Some(server) if !opening.connected.contains(&server.name) => {
-                        self.link.send(Command::Connect(server.clone()));
+                } => match connecting(&origin) {
+                    Some(connect) if !opening.connected.contains(&origin.location()) => {
+                        self.link.send(connect);
                         let then = Then::Held { folder, name };
-                        opening.step = Step::Connecting { server, load, then };
+                        opening.step = Step::Connecting { origin, load, then };
                         return;
                     }
-                    server => {
-                        let found = Found::held(server, &folder, &name);
+                    _ => {
+                        let found = Found::held(origin, &folder, &name);
                         opening.sources.push((found, load));
                     }
                 },
@@ -827,9 +868,12 @@ impl App {
 
     pub fn busy(&self) -> Option<String> {
         match &self.opening.as_ref()?.step {
-            Step::Connecting { server, .. } => Some(format!("Connecting to {}…", label(server))),
-            Step::Browsing { server, folder, .. } => {
-                Some(format!("Looking in {}:{folder}…", label(server)))
+            Step::Connecting { origin, .. } => Some(format!(
+                "Connecting to {}…",
+                origin.label().unwrap_or_default()
+            )),
+            Step::Browsing { origin, folder, .. } => {
+                Some(format!("Looking in {}…", origin.address(folder)))
             }
             Step::Creating(_) => Some("Opening…".into()),
             Step::Next | Step::Picking => None,
@@ -851,27 +895,28 @@ impl App {
         stoppable
     }
 
-    fn connected(&mut self, name: &str) {
+    fn connected(&mut self, location: Location) {
         let Some(opening) = &mut self.opening else {
             return;
         };
-        if !matches!(&opening.step, Step::Connecting { server, .. } if server.name == name) {
+        if !matches!(&opening.step, Step::Connecting { origin, .. } if origin.location() == location)
+        {
             return;
         }
-        let Step::Connecting { server, load, then } =
+        let Step::Connecting { origin, load, then } =
             std::mem::replace(&mut opening.step, Step::Next)
         else {
             return;
         };
-        opening.connected.insert(name.into());
+        opening.connected.insert(location);
         match then {
             Then::Browse { path, folder_only } => {
                 self.link.send(Command::Browse {
-                    location: Location::Server(server.name.clone()),
+                    location: origin.location(),
                     folder: path.clone(),
                 });
                 opening.step = Step::Browsing {
-                    server,
+                    origin,
                     load,
                     folder: path,
                     file: None,
@@ -880,7 +925,7 @@ impl App {
                 };
             }
             Then::Held { folder, name } => {
-                let found = Found::held(Some(server), &folder, &name);
+                let found = Found::held(origin, &folder, &name);
                 opening.sources.push((found, load));
                 self.advance();
             }
@@ -892,7 +937,7 @@ impl App {
             return;
         };
         let Step::Browsing {
-            server,
+            origin,
             folder,
             file,
             above,
@@ -902,31 +947,36 @@ impl App {
         else {
             return;
         };
-        let parent = folder
-            .rsplit_once('/')
-            .filter(|(_, name)| !*above && !name.is_empty())
-            .map(|(parent, name)| {
-                let parent = if parent.is_empty() { "/" } else { parent };
-                (parent.to_string(), name.to_string())
-            });
-        let Some((parent, name)) = parent else {
+        let cloud = matches!(origin, Origin::Cloud(_));
+        let parent = match folder.rsplit_once('/') {
+            Some((parent, name)) => {
+                let parent = if parent.is_empty() && !cloud {
+                    "/"
+                } else {
+                    parent
+                };
+                Some((parent.to_string(), name.to_string()))
+            }
+            None => cloud.then(|| (String::new(), folder.clone())),
+        };
+        let Some((parent, name)) = parent.filter(|(_, name)| !*above && !name.is_empty()) else {
             let why = first.take().unwrap_or(why);
             self.fail(why);
             return self.advance();
         };
         self.link.send(Command::Browse {
-            location: Location::Server(server.name.clone()),
+            location: origin.location(),
             folder: parent.clone(),
         });
         (*folder, *file, *above) = (parent, Some(name), true);
         first.get_or_insert(why);
     }
 
-    fn listed(&mut self, location: &Location, sets: Vec<pulse_core::FileSet>) {
+    fn listed(&mut self, location: &Location, folders: &[String], sets: Vec<FileSet>) {
         let Some(Opening {
             step:
                 Step::Browsing {
-                    server,
+                    origin,
                     load,
                     folder,
                     file,
@@ -937,18 +987,25 @@ impl App {
         else {
             return;
         };
-        if *location != Location::Server(server.name.clone()) {
+        if *location != origin.location() {
             return;
         }
         let load = *load;
         let asked = match file {
+            Some(file) if folder.is_empty() => file.clone(),
             Some(file) => format!("{}/{file}", folder.trim_end_matches('/')),
             None => folder.clone(),
         };
-        let place = format!("{}:{asked}", label(server));
-        let found = open::remote_found(server, folder, sets, file.as_deref());
+        let place = origin.address(&asked);
+        let found = open::remote_found(origin, folder, sets, file.as_deref());
         if found.is_empty() {
-            return self.browse_above(format!("There are no logs at {place}."));
+            let why = match origin {
+                Origin::Cloud(_) if file.is_none() && !folders.is_empty() => {
+                    only_folders(&place, folders)
+                }
+                _ => format!("There are no logs at {place}."),
+            };
+            return self.browse_above(why);
         }
         if self.take(found, load, place) {
             self.advance();
@@ -1131,8 +1188,14 @@ impl App {
                 }
             }
             Update::ConnectFailed { problem, .. } => self.fail(problem.to_string()),
-            Update::Connected(name) => self.connected(&name),
-            Update::Folder { location, sets } => self.listed(&location, sets),
+            Update::Connected(name) => self.connected(Location::Server(name)),
+            Update::BucketConnected(name) => self.connected(Location::Cloud(name)),
+            Update::Folder {
+                location,
+                folders,
+                sets,
+                ..
+            } => self.listed(&location, &folders, sets),
             Update::Question { id, question } => self.questions.push_back((id, question)),
             Update::Withdrawn(id) => {
                 if self.questions.front().is_some_and(|(held, _)| *held == id) {
@@ -1240,23 +1303,26 @@ impl App {
             .sources
             .iter()
             .map(|(found, load)| SavedSource {
-                server: found.server.as_ref().map(|server| server.name.clone()),
+                location: found.origin.location(),
                 folder: found.folder.clone(),
                 name: found.set.name.clone(),
                 load: *load,
             })
             .collect();
         let mut servers: Vec<Server> = Vec::new();
-        for server in tab
-            .sources
-            .iter()
-            .filter_map(|(found, _)| found.server.as_ref())
-        {
-            if !servers.iter().any(|held| held.name == server.name) {
-                servers.push(server.clone());
+        let mut buckets: Vec<Bucket> = Vec::new();
+        for (found, _) in &tab.sources {
+            match &found.origin {
+                Origin::Server(server) if !servers.iter().any(|s| s.name == server.name) => {
+                    servers.push(server.clone());
+                }
+                Origin::Cloud(bucket) if !buckets.iter().any(|b| b.name == bucket.name) => {
+                    buckets.push(bucket.clone());
+                }
+                _ => {}
             }
         }
-        match self.store.save(name, &sources, &servers) {
+        match self.store.save(name, &sources, &servers, &buckets) {
             Ok(()) => {
                 tab.title = name.into();
                 let quoted = if name.contains(' ') {
@@ -1710,7 +1776,7 @@ impl App {
             self.say(if on {
                 "Nothing needs reconnecting."
             } else {
-                "There’s no server connection to close."
+                "There’s no connection to close."
             });
         }
     }
@@ -1740,6 +1806,26 @@ impl App {
         };
         self.say(format!("Times are shown in {}.", time::zone(self.clock)));
     }
+}
+
+fn connecting(origin: &Origin) -> Option<Command> {
+    match origin {
+        Origin::Computer => None,
+        Origin::Server(server) => Some(Command::Connect(server.clone())),
+        Origin::Cloud(bucket) => Some(Command::ConnectBucket(bucket.clone())),
+    }
+}
+
+fn only_folders(place: &str, folders: &[String]) -> String {
+    let shown: Vec<&str> = folders.iter().take(5).map(String::as_str).collect();
+    let more = match folders.len() - shown.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(
+        "{place} has no files of its own, only the folders {}{more}. Open one of them, or end the address with /* to read everything inside.",
+        shown.join(", ")
+    )
 }
 
 fn origin(before: &Before) -> Option<LineId> {

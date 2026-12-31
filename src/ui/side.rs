@@ -1,4 +1,4 @@
-use pulse_core::{LevelSet, Line, Location, Row, Severity};
+use pulse_core::{LevelSet, Line, Location, Row, Severity, set_label};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -14,7 +14,7 @@ use crate::{
     input::hit::Spot,
     input::ring::Zone,
     ui::list::file_names,
-    ui::rows::{fit, wrapped},
+    ui::rows::{fit, fit_name, wrapped},
     ui::strip::Strip,
     ui::text::{clean, counted, grouped},
     ui::theme::{accent, bold, border, dim, hovered, level_color, pressed, selected},
@@ -84,7 +84,7 @@ fn entry(
     };
     let mut strip = Strip::new(row, &mut app.hits, app.hover.as_ref());
     strip.text(mark, base);
-    strip.text(fit(&shown.name, room), name_style);
+    strip.text(fit_name(&shown.name, room), name_style);
     if over {
         strip.text(" ", base);
         let style = if app.hover.as_ref() == Some(&only) {
@@ -259,11 +259,21 @@ pub fn about(app: &App, line: &Line, width: usize, aside: Option<usize>) -> Abou
         .find(|file| file.0 == line.id.file_id())
         .map(|file| file.1.to_string());
     let place = app.workspace.source(line.id.source).map(|source| {
-        let name = file.unwrap_or_else(|| source.name.clone());
-        let path = format!("{}/{name}", source.folder.trim_end_matches('/'));
+        let name = file.unwrap_or_else(|| set_label(&source.name).into());
+        let folder = source.folder.trim_end_matches('/');
+        let path = match (&source.location, folder) {
+            (Location::Cloud(_), "") => name,
+            _ => format!("{folder}/{name}"),
+        };
         match &source.location {
             Location::Server(server) => format!("{server}:{path}"),
             Location::ThisComputer => path,
+            Location::Cloud(bucket) => app
+                .workspace
+                .buckets
+                .iter()
+                .find(|held| &held.name == bucket)
+                .map_or_else(|| format!("{bucket} {path}"), |held| held.address(&path)),
         }
     });
     let several = app.tab().map_or(0, |tab| file_rows(tab).len()) > 1;

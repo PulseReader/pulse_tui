@@ -3,12 +3,49 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use pulse_core::{FileInfo, FileSet, Place, Server, SignIn, base_name, group_files};
+use pulse_core::{
+    Access, Bucket, EVERY_FILE, FileInfo, FileSet, Location, Place, Server, SignIn, base_name,
+    group_files,
+};
 use pulse_ssh::SshConfig;
 
+use super::label;
 use crate::paths;
 
 pub const MOST_TOGETHER: usize = 20;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Computer,
+    Server(Server),
+    Cloud(Bucket),
+}
+
+impl Origin {
+    pub fn location(&self) -> Location {
+        match self {
+            Self::Computer => Location::ThisComputer,
+            Self::Server(server) => Location::Server(server.name.clone()),
+            Self::Cloud(bucket) => Location::Cloud(bucket.name.clone()),
+        }
+    }
+
+    pub fn label(&self) -> Option<&str> {
+        match self {
+            Self::Computer => None,
+            Self::Server(server) => Some(label(server)),
+            Self::Cloud(bucket) => Some(&bucket.container),
+        }
+    }
+
+    pub fn address(&self, folder: &str) -> String {
+        match self {
+            Self::Computer => folder.into(),
+            Self::Server(server) => format!("{}:{folder}", label(server)),
+            Self::Cloud(bucket) => bucket.address(folder),
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub enum Want {
@@ -19,8 +56,13 @@ pub enum Want {
         path: String,
         folder_only: bool,
     },
+    Cloud {
+        bucket: Bucket,
+        path: String,
+        folder_only: bool,
+    },
     Held {
-        server: Option<Server>,
+        origin: Origin,
         folder: String,
         name: String,
     },
@@ -28,17 +70,20 @@ pub enum Want {
 
 #[derive(Clone, Debug)]
 pub struct Found {
-    pub server: Option<Server>,
+    pub origin: Origin,
     pub folder: String,
     pub set: FileSet,
     pub likely: bool,
 }
 
 impl Found {
-    pub fn held(server: Option<Server>, folder: &str, name: &str) -> Self {
-        let path = format!("{}/{name}", folder.trim_end_matches('/'));
+    pub fn held(origin: Origin, folder: &str, name: &str) -> Self {
+        let path = match origin {
+            Origin::Cloud(_) if folder.is_empty() => name.into(),
+            _ => format!("{}/{name}", folder.trim_end_matches('/')),
+        };
         Self {
-            server,
+            origin,
             folder: folder.into(),
             set: FileSet {
                 name: name.into(),
@@ -139,6 +184,41 @@ fn remote(text: &str) -> Option<(Target, String)> {
     Some((Target::parse(label)?, tidy(path)?))
 }
 
+fn cloud(text: &str) -> Option<Result<Want, String>> {
+    let (mut bucket, path) = match Bucket::parse(text) {
+        Some(Ok(found)) => found,
+        Some(Err(why)) => return Some(Err(why)),
+        None if text.starts_with("https://") || text.starts_with("http://") => {
+            return Some(Err(format!(
+                "{text} isn’t an address pulse-tui can open. For cloud storage, use s3://, gs:// or az://."
+            )));
+        }
+        None => return None,
+    };
+    if let Access::KeyFile(file) = &bucket.access {
+        bucket.access = Access::KeyFile(paths::expanded(&file.to_string_lossy()));
+        bucket.name = bucket.default_name();
+    }
+    let every = match path.strip_suffix(EVERY_FILE) {
+        Some("") => Some(String::new()),
+        Some(above) => above.strip_suffix('/').map(String::from),
+        None => None,
+    };
+    if let Some(folder) = every {
+        return Some(Ok(Want::Held {
+            origin: Origin::Cloud(bucket),
+            folder,
+            name: EVERY_FILE.into(),
+        }));
+    }
+    let (place, _) = text.split_once('?').unwrap_or((text, ""));
+    Some(Ok(Want::Cloud {
+        folder_only: path.is_empty() || place.ends_with('/'),
+        bucket,
+        path,
+    }))
+}
+
 fn with_port(text: &str) -> Option<(&str, &str)> {
     let (label, path) = text.split_at(text.find('/')?);
     let (_, port) = label.rsplit_once(':')?;
@@ -189,6 +269,9 @@ impl Targets {
         let local = paths::expanded(text);
         if local.exists() {
             return Ok(Want::Local(text.into()));
+        }
+        if let Some(cloud) = cloud(text) {
+            return cloud;
         }
         if let Some((target, path)) = remote(text) {
             return Ok(Want::Remote {
@@ -277,7 +360,7 @@ pub fn local(files: &dyn Place, text: &str) -> Result<Vec<Found>, String> {
             .map_err(|problem| problem.to_string())
     };
     let found = |folder: &Path, set: FileSet, likely: bool| Found {
-        server: None,
+        origin: Origin::Computer,
         folder: folder.to_string_lossy().into_owned(),
         set,
         likely,
@@ -320,7 +403,7 @@ pub fn local(files: &dyn Place, text: &str) -> Result<Vec<Found>, String> {
 }
 
 pub fn remote_found(
-    server: &Server,
+    origin: &Origin,
     folder: &str,
     sets: Vec<FileSet>,
     file: Option<&str>,
@@ -334,7 +417,7 @@ pub fn remote_found(
             _ => !set.name.starts_with('.'),
         })
         .map(|set| Found {
-            server: Some(server.clone()),
+            origin: origin.clone(),
             folder: set
                 .files
                 .first()
@@ -404,6 +487,44 @@ mod tests {
             "@web:/var",
             "no/such/file",
         ] {
+            assert!(targets().want(refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn cloud_addresses_are_told_from_server_paths() {
+        let cloud = |text: &str| match targets().want(text) {
+            Ok(Want::Cloud {
+                bucket,
+                path,
+                folder_only,
+            }) => (bucket, path, folder_only),
+            other => panic!("{text}: {other:?}"),
+        };
+        let (bucket, path, folder_only) = cloud("s3://acme-logs/api/production/");
+        assert_eq!(bucket.name, "s3://acme-logs");
+        assert_eq!((path.as_str(), folder_only), ("api/production", true));
+        let (bucket, path, folder_only) = cloud("gs://acme-logs/api/app.log?public");
+        assert_eq!(bucket.access, Access::Public);
+        assert_eq!((path.as_str(), folder_only), ("api/app.log", false));
+        let (_, path, folder_only) = cloud("az://account/container");
+        assert_eq!((path.as_str(), folder_only), ("", true));
+        let (bucket, _, _) = cloud("gs://acme-logs?key-file=~/sa.json");
+        let Access::KeyFile(file) = &bucket.access else {
+            panic!("{bucket:?}");
+        };
+        assert!(!file.starts_with("~"), "{file:?}");
+        for (text, folder) in [("s3://acme-logs/*", ""), ("s3://acme-logs/api/*", "api")] {
+            match targets().want(text) {
+                Ok(Want::Held {
+                    origin: Origin::Cloud(_),
+                    folder: found,
+                    name,
+                }) => assert_eq!((found.as_str(), name.as_str()), (folder, EVERY_FILE)),
+                other => panic!("{text}: {other:?}"),
+            }
+        }
+        for refused in ["s3://", "az://account", "https://example.com/app.log"] {
             assert!(targets().want(refused).is_err(), "{refused}");
         }
     }
