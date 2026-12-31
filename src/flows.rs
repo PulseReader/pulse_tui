@@ -103,6 +103,7 @@ impl Rig {
         let engine = Engine::start(Parts {
             this_computer: files.clone(),
             servers: Arc::new(NoServers),
+            clouds: Arc::new(pulse_cloud::CloudClient::default()),
             formats: pulse_parsers::built_in(Clock::UTC),
             zone: Clock::UTC,
             keeper: Box::new(Unsaved),

@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use ratatui::{
     Frame,
     crossterm::event::KeyCode,
@@ -73,13 +71,7 @@ fn summary(saved: &Saved) -> String {
     let places: Vec<String> = saved
         .sources
         .iter()
-        .map(|source| {
-            let path = Path::new(&source.folder).join(&source.name);
-            match &source.server {
-                Some(server) => format!("{server}:{}", path.display()),
-                None => path.display().to_string(),
-            }
-        })
+        .map(|source| saved.address(source))
         .collect();
     clean(&places.join(", ")).into_owned()
 }
@@ -103,7 +95,7 @@ pub fn home(frame: &mut Frame, app: &mut App, area: Rect) {
     .areas(area);
     header(frame, app, top);
     frame.render_widget(
-        Shown::from(" Open a log file, a folder, or a server path like user@host:/var/log"),
+        Shown::from(" Open a log file or folder, user@host:/var/log, or s3://bucket/folder"),
         ask,
     );
     let [input, buttons] =

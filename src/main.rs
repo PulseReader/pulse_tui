@@ -26,8 +26,10 @@ use std::{
     time::Duration,
 };
 
+use pulse_cloud::CloudClient;
 use pulse_core::{
-    Answer, Ask, Clock, Keeper, Load, Place, Problem, Question, Server, Servers, Workspace,
+    Answer, Ask, Bucket, Clock, Clouds, Keeper, Load, Place, Problem, Question, Server, Servers,
+    Workspace,
 };
 use pulse_engine::{Diagnostics, Engine, Parts, WINDOW};
 use pulse_sources::LocalFiles;
@@ -76,7 +78,7 @@ impl Keeper for Unsaved {
 }
 
 struct Telling<S> {
-    servers: S,
+    held: S,
     told: Sender<Event>,
 }
 
@@ -87,7 +89,7 @@ struct Heard<'a> {
 
 impl<S: Servers> Servers for Telling<S> {
     fn known(&self) -> Vec<Server> {
-        self.servers.known()
+        self.held.known()
     }
 
     fn connect(&self, server: &Server, ask: &dyn Ask) -> Result<Arc<dyn Place>, Problem> {
@@ -95,7 +97,21 @@ impl<S: Servers> Servers for Telling<S> {
             ask,
             told: &self.told,
         };
-        self.servers.connect(server, &heard)
+        self.held.connect(server, &heard)
+    }
+}
+
+impl<C: Clouds> Clouds for Telling<C> {
+    fn connect(&self, bucket: &Bucket, ask: &dyn Ask) -> Result<Arc<dyn Place>, Problem> {
+        let heard = Heard {
+            ask,
+            told: &self.told,
+        };
+        self.held.connect(bucket, &heard)
+    }
+
+    fn forget(&self, bucket: &Bucket) -> Result<(), Problem> {
+        self.held.forget(bucket)
     }
 }
 
@@ -138,10 +154,8 @@ fn run() -> Result<(), String> {
             }
             for project in projects {
                 print(&ui::text::clean(&project.name));
-                for source in project.sources {
-                    let server = source.server.map_or_else(String::new, |name| name + ":");
-                    let folder = source.folder.trim_end_matches('/');
-                    let line = format!("  {server}{folder}/{}", source.name);
+                for source in &project.sources {
+                    let line = format!("  {}", project.address(source));
                     print(&ui::text::clean(&line));
                 }
             }
@@ -229,13 +243,18 @@ fn view(options: Options, mut store: Store) -> Result<(), String> {
     let data = paths::data_folder();
     let (events, received) = mpsc::channel();
     let ssh = Telling {
-        servers: Remembering::new(client, Arc::new(Keyring::new(KEYCHAIN))),
+        held: Remembering::new(client, Arc::new(Keyring::new(KEYCHAIN))),
+        told: events.clone(),
+    };
+    let cloud = Telling {
+        held: CloudClient::new(Arc::new(pulse_cloud::Keyring::new(KEYCHAIN))),
         told: events.clone(),
     };
     let files: Arc<dyn Place> = Arc::new(LocalFiles::new());
     let engine = Engine::start(Parts {
         this_computer: files.clone(),
         servers: Arc::new(ssh),
+        clouds: Arc::new(cloud),
         formats: pulse_parsers::built_in(zone),
         zone,
         keeper: Box::new(Unsaved),

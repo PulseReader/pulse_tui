@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use pulse_core::{
-    Change, Keeper, Load, Location, Problem, ProblemKind, ProjectId, Server, UNMAPPED, Workspace,
+    Bucket, Change, Keeper, Load, Location, Problem, ProblemKind, ProjectId, Server, UNMAPPED,
+    Workspace,
 };
 use pulse_settings::{Database, HiddenColumns};
 
@@ -11,7 +12,7 @@ const FILE: &str = "pulsereader.db";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedSource {
-    pub server: Option<String>,
+    pub location: Location,
     pub folder: String,
     pub name: String,
     pub load: Load,
@@ -22,6 +23,26 @@ pub struct Saved {
     pub name: String,
     pub sources: Vec<SavedSource>,
     pub servers: Vec<Server>,
+    pub buckets: Vec<Bucket>,
+}
+
+impl Saved {
+    pub fn address(&self, source: &SavedSource) -> String {
+        let folder = source.folder.trim_end_matches('/');
+        let path = match (&source.location, folder) {
+            (Location::Cloud(_), "") => source.name.clone(),
+            _ => format!("{folder}/{}", source.name),
+        };
+        match &source.location {
+            Location::ThisComputer => path,
+            Location::Server(name) => format!("{name}:{path}"),
+            Location::Cloud(name) => self
+                .buckets
+                .iter()
+                .find(|bucket| &bucket.name == name)
+                .map_or_else(|| format!("{name} {path}"), |bucket| bucket.address(&path)),
+        }
+    }
 }
 
 pub struct Store {
@@ -116,6 +137,7 @@ impl Store {
         name: &str,
         sources: &[SavedSource],
         servers: &[Server],
+        buckets: &[Bucket],
     ) -> Result<(), Problem> {
         let Some(database) = self.database(true)? else {
             return Ok(());
@@ -144,11 +166,18 @@ impl Store {
                 workspace.projects.first().map_or(UNMAPPED, |new| new.id)
             }
         };
+        for bucket in buckets {
+            match workspace
+                .buckets
+                .iter_mut()
+                .find(|held| held.name == bucket.name)
+            {
+                Some(held) => *held = bucket.clone(),
+                None => workspace.buckets.push(bucket.clone()),
+            }
+        }
         for source in sources {
-            let location = match &source.server {
-                Some(server) => Location::Server(server.clone()),
-                None => Location::ThisComputer,
-            };
+            let location = source.location.clone();
             workspace.add_source(id, location, &source.folder, &source.name, source.load)?;
         }
         for server in servers {
@@ -199,35 +228,36 @@ fn saved(workspace: &Workspace, project: ProjectId, name: &str) -> Saved {
     let sources: Vec<SavedSource> = workspace
         .sources_of(project)
         .map(|source| SavedSource {
-            server: match &source.location {
-                Location::Server(server) => Some(server.clone()),
-                Location::ThisComputer => None,
-            },
+            location: source.location.clone(),
             folder: source.folder.clone(),
             name: source.name.clone(),
             load: source.load,
         })
         .collect();
+    let used = |location: Location| sources.iter().any(|source| source.location == location);
     let servers = workspace
         .servers
         .iter()
-        .filter(|server| {
-            sources
-                .iter()
-                .any(|source| source.server.as_deref() == Some(server.name.as_str()))
-        })
+        .filter(|server| used(Location::Server(server.name.clone())))
+        .cloned()
+        .collect();
+    let buckets = workspace
+        .buckets
+        .iter()
+        .filter(|bucket| used(Location::Cloud(bucket.name.clone())))
         .cloned()
         .collect();
     Saved {
         name: name.into(),
         sources,
         servers,
+        buckets,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use pulse_core::SignIn;
+    use pulse_core::{EVERY_FILE, SignIn};
 
     use super::*;
 
@@ -239,7 +269,9 @@ mod tests {
 
     fn source(server: Option<&str>, name: &str) -> SavedSource {
         SavedSource {
-            server: server.map(String::from),
+            location: server.map_or(Location::ThisComputer, |server| {
+                Location::Server(server.into())
+            }),
             folder: "/var/log".into(),
             name: name.into(),
             load: Load::LastLines(10),
@@ -266,6 +298,32 @@ mod tests {
     }
 
     #[test]
+    fn a_bucket_folder_is_saved_with_its_project() {
+        let folder = folder("bucket");
+        let mut store = Store::new(Some(folder.clone()));
+        let (bucket, path) = Bucket::parse("s3://acme-logs/api?profile=ops")
+            .unwrap()
+            .unwrap();
+        let held = [SavedSource {
+            location: Location::Cloud(bucket.name.clone()),
+            folder: path,
+            name: EVERY_FILE.into(),
+            load: Load::Everything,
+        }];
+        store
+            .save("Cloud", &held, &[], std::slice::from_ref(&bucket))
+            .unwrap();
+        let found = Store::new(Some(folder.clone()))
+            .find("cloud")
+            .unwrap()
+            .unwrap();
+        assert_eq!(found.sources, held);
+        assert_eq!(found.buckets, [bucket]);
+        assert!(found.servers.is_empty());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn projects_are_saved_replaced_and_forgotten() {
         let folder = folder("store");
         let mut store = Store::new(Some(folder.clone()));
@@ -283,21 +341,23 @@ mod tests {
             source(Some("me@web:22"), "api.log"),
         ];
         store
-            .save("Api", &held, std::slice::from_ref(&web))
+            .save("Api", &held, std::slice::from_ref(&web), &[])
             .unwrap();
         let mut other = Store::new(Some(folder.clone()));
         let found = other.find("api").unwrap().unwrap();
         assert_eq!(found.name, "Api");
         assert_eq!(found.sources, held);
         assert_eq!(found.servers, [web]);
-        store.save("api", &[source(None, "new.log")], &[]).unwrap();
+        store
+            .save("api", &[source(None, "new.log")], &[], &[])
+            .unwrap();
         let found = other.find("Api").unwrap().unwrap();
         assert_eq!(found.sources, [source(None, "new.log")]);
         assert_eq!(other.projects().unwrap().len(), 1);
         assert!(other.forget("API").unwrap());
         assert!(!other.forget("api").unwrap());
         assert!(store.projects().unwrap().is_empty());
-        assert!(store.save("UnMapped", &held, &[]).is_err());
+        assert!(store.save("UnMapped", &held, &[], &[]).is_err());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

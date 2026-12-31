@@ -11,7 +11,7 @@ use crate::{
     app::action::Action,
     app::browse::{Browser, Kind},
     app::clipboard,
-    app::open::Want,
+    app::open::{Origin, Want},
     app::tab::Search,
     app::{
         App, Focus, Item, MenuItem, Modal, Prompt, Request, Screen, end_around, file_rows,
@@ -633,7 +633,7 @@ impl App {
             .and_then(|tab| {
                 tab.sources
                     .iter()
-                    .find(|(found, _)| found.server.is_none())
+                    .find(|(found, _)| found.origin == Origin::Computer)
                     .map(|(found, _)| PathBuf::from(&found.folder))
             })
             .or_else(|| env::current_dir().ok())

@@ -623,7 +623,10 @@ fn help_table(keys: &Keymap) -> Vec<(&'static str, Rows)> {
         (
             "Logs",
             vec![
-                bound(&[act(Action::Open)], "open files, folders or a server path"),
+                bound(
+                    &[act(Action::Open)],
+                    "open files, folders, servers or buckets",
+                ),
                 bound(
                     &[act(Action::NextTab), act(Action::PrevTab)],
                     "next tab, previous tab",
@@ -935,6 +938,16 @@ pub fn question(frame: &mut Frame, app: &mut App, asked: &Question, area: Rect) 
         Question::Passphrase { key } => (
             "Passphrase",
             vec![format!("Passphrase for the key {}", key.display())],
+            true,
+        ),
+        Question::SecretKey { bucket, id } if id.is_empty() => (
+            "Account key",
+            vec![format!("Account key for {bucket}")],
+            true,
+        ),
+        Question::SecretKey { id, .. } => (
+            "Secret key",
+            vec![format!("Secret access key for {id}")],
             true,
         ),
     };

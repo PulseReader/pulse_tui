@@ -9,7 +9,7 @@ pub mod text;
 pub mod theme;
 pub mod timeline;
 
-use pulse_core::{MatchCount, Millis, OTHER_LEVEL, Status};
+use pulse_core::{MatchCount, Millis, OTHER_LEVEL, Status, set_label};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -23,7 +23,7 @@ use crate::{
     app::action::Action,
     app::tab::{MARGINS, Tab},
     app::time,
-    app::{App, Focus, Modal, Prompt, Screen, label, level_rows},
+    app::{App, Focus, Modal, Prompt, Screen, level_rows},
     input::hit::{Button, Spot},
     input::keymap::{self, COMMANDS, Command},
     input::keys::on_home,
@@ -425,13 +425,13 @@ pub fn connections(app: &App, tab: &Tab) -> Vec<String> {
     let mut told: Vec<String> = Vec::new();
     for source in app.workspace.sources_of(tab.project) {
         let place = match &source.location {
-            pulse_core::Location::Server(name) => tab
+            pulse_core::Location::Server(name) | pulse_core::Location::Cloud(name) => tab
                 .sources
                 .iter()
-                .filter_map(|(found, _)| found.server.as_ref())
-                .find(|server| &server.name == name)
-                .map_or(name.as_str(), label),
-            pulse_core::Location::ThisComputer => source.name.as_str(),
+                .find(|(found, _)| found.origin.location() == source.location)
+                .and_then(|(found, _)| found.origin.label())
+                .unwrap_or(name),
+            pulse_core::Location::ThisComputer => set_label(&source.name),
         };
         let what = match tab.status.get(&source.id) {
             Some(Status::Disconnected) => "disconnected, click or r to reconnect".into(),
